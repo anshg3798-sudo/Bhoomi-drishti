@@ -2,6 +2,7 @@ const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { AnalysisError, validateRequest } = require("./areaValidation");
 const { calculateRUSLE } = require("./rusleService");
+const { serverDirectory, resolvePython } = require("./geospatialRuntime");
 
 function providerConfiguration() {
   return {
@@ -15,10 +16,10 @@ function providerConfiguration() {
   };
 }
 
-function runWorker(request) {
+function runWorker(request, { check = false } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.GEE_PYTHON || "python3", [path.join(__dirname, "../geospatial/earth_engine.py")], {
-      stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true
+    const child = spawn(resolvePython(), [path.join(__dirname, "../geospatial/earth_engine.py"), ...(check ? ["--check"] : [])], {
+      cwd: serverDirectory, stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true
     });
     let stdout = "", settled = false;
     const finish = (error, data) => {
@@ -113,7 +114,7 @@ function buildResult(request, raw, now = new Date()) {
       sentinelSceneCount: finite(raw.counts?.scenes, "scene count", 1, 100000),
       rainfallDayCount: finite(raw.counts?.rainDays, "rainfall day count", 365, 366),
       processingScaleM: 30,
-      aggregation: "NDVI is a median composite of per-scene NDVI on SCL classes 4, 5 and 7. Factors are means over common valid land pixels on an EPSG:6933 30 m grid; observations are area summaries."
+      aggregation: "NDVI is a median composite of per-scene NDVI on SCL classes 4, 5 and 7. Factors are means over common valid land pixels on a 30 m WGS84 cylindrical equal-area grid (EPSG:6933 definition supplied as WKT); observations are area summaries."
     },
     rusle: { ...rusle, aggregation: "Product of area-mean factors (screening estimate)", factorMethods: {
       R: "79 + 0.363 × annual CHIRPS precipitation; empirical Indian proxy",
@@ -123,7 +124,7 @@ function buildResult(request, raw, now = new Date()) {
       P: "User-specified practice factor; default 1"
     } },
     assumptions: { slopeLengthM: request.slopeLengthM, practiceFactor: request.practiceFactor, soilK: request.soilK },
-    sources, warnings, computedAt: now.toISOString(), methodVersion: "phase1-1.0"
+    sources, warnings, computedAt: now.toISOString(), methodVersion: "phase1-1.1"
   };
 }
 

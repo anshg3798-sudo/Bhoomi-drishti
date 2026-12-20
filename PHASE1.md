@@ -6,6 +6,14 @@ The `/analysis` page defaults to **Real area analysis**. Draw a rectangle (two c
 
 An example boundary near Guwahati is selected initially. Region examples reuse the uploaded project's approximate bounding boxes; they are **not verified administrative boundaries** and their district names should not be interpreted as spatial validation. Draw or import the actual land boundary for a real study.
 
+## Quick runtime setup
+
+From `server`, run `npm run geo:setup`. It creates a local Python virtual environment and installs the worker dependency on Windows, macOS and Linux. Do not copy `.venv` or `node_modules` between machines; install them on each machine. The worker automatically uses `server/.venv`; leave `GEE_PYTHON` empty unless you need a different interpreter.
+
+After configuring your project and Google identity, run `npm run geo:check`. It performs a real authenticated compute probe, validates the analysis projection and checks Sentinel-2, CHIRPS, SRTM and SoilGrids dataset metadata. Run `npm run geo:smoke` to process the fixed 6.64 km² example boundary near Guwahati end to end (2024 vegetation and 2023 rainfall). It exits unsuccessfully with a clear message when configuration or access is missing; successful metadata access is separate from a verified area analysis. This command does not generate fake observations or automatically accept Google terms, enable billing, create an account or register eligibility.
+
+The API always loads `server/.env` regardless of the shell's working directory. Vite reads only `PORT` from the server's environment for the API proxy; backend credentials are not exposed in the client bundle. The example defaults to port 5000. If you deliberately change it, the development proxy follows it automatically. Cloud testing should avoid port 8000, which is reserved by the environment.
+
 ## Connect Google Earth Engine
 
 1. Create or choose a Google Cloud project. Register it for Earth Engine at <https://console.cloud.google.com/earth-engine> and enable the Earth Engine API. Follow Google's current commercial/noncommercial access and verification requirements.
@@ -21,7 +29,7 @@ gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 
 For a service account, prefer an attached/workload identity in a hosted environment. A downloaded service-account JSON may also be supplied using `GOOGLE_APPLICATION_CREDENTIALS`; store it outside the repository and restrict its filesystem permissions. Do not upload it in chat or expose it to React.
 
-Install the Python worker from the project root:
+The setup command is recommended; the equivalent manual installation from the project root is:
 
 ```sh
 python3 -m venv server/.venv
@@ -39,13 +47,13 @@ Copy `server/.env.example` to `server/.env` and set:
 
 ```dotenv
 GEE_PROJECT_ID=your-earth-engine-enabled-project
-GEE_PYTHON=/absolute/path/to/Bhoomi-drishti/server/.venv/bin/python
+GEE_PYTHON=
 # Optional, only when using a credential file instead of default ADC:
 GOOGLE_APPLICATION_CREDENTIALS=/private/path/to/service-account.json
 PORT=5000
 ```
 
-For Windows, use an absolute forward-slash path such as `C:/projects/Bhoomi-drishti/server/.venv/Scripts/python.exe`. Leave `GOOGLE_APPLICATION_CREDENTIALS` empty if ADC/attached identity supplies credentials. A path to an unrelated Python interpreter will return a dependency error. Restart the API after changing environment settings.
+If overriding `GEE_PYTHON` on Windows, use an absolute forward-slash path such as `C:/projects/Bhoomi-drishti/server/.venv/Scripts/python.exe`. Leave `GOOGLE_APPLICATION_CREDENTIALS` empty if ADC/attached identity supplies credentials. A path to an unrelated Python interpreter will return a dependency error. Restart the API after changing environment settings.
 
 A project ID is reported as **configured, not verified**. Only a successful analysis proves the identity can read the datasets and run the computation. Registration, identity permissions, dataset coverage and quota can fail independently.
 
@@ -62,7 +70,7 @@ A project ID is reported as **configured, not verified**. Only a successful anal
 
 Scene count includes all intersecting Sentinel-2 granules, not distinct cloud-free days. Cloud masking is per pixel; scenes are not discarded using an arbitrary whole-scene cloud threshold.
 
-Computation uses a fixed 30 m EPSG:6933 equal-area grid and default nearest-neighbor resampling. There is no `bestEffort` coarsening. CHIRPS remains approximately 5.6 km data, SoilGrids remains 250 m data, and SCL is 20 m data; the output grid does not create finer observations. Environmental observation summaries use their available valid pixels; RUSLE factors use the intersection of valid land, vegetation, rainfall, soil and terrain pixels.
+Computation uses a fixed 30 m WGS84 cylindrical equal-area grid equivalent to EPSG:6933, supplied using its explicit WKT definition because Earth Engine rejected the authority-code shorthand during live testing and default nearest-neighbor resampling. There is no `bestEffort` coarsening. CHIRPS remains approximately 5.6 km data, SoilGrids remains 250 m data, and SCL is 20 m data; the output grid does not create finer observations. Environmental observation summaries use their available valid pixels; RUSLE factors use the intersection of valid land, vegetation, rainfall, soil and terrain pixels.
 
 A common valid area below 50% is rejected. Between 50% and 80% produces a coverage warning. Water, cloud or missing data are never replaced by zero or regional demo constants. No output should be treated as a high-resolution rainfall map.
 
@@ -148,12 +156,30 @@ Success includes `dataMode: LIVE`, input boundary and periods, observations, qua
 ## Verification performed in this change
 
 - `npm test` in `server`: ten tests covering geometry, dates, factor validation, known RUSLE arithmetic, provenance, missing coverage, cache expiry/eviction, in-flight deduplication, concurrency, failure behavior, and actual Express routes/authentication.
-- Python offline tests: the official Earth Engine SDK builds/serializes the full processing graph using its bundled algorithm fixtures; tests cover dataset/band choices, grid, manual K, empty scenes, complete and leap-year rainfall. These mock evaluation and do not fetch observations.
+- Python offline tests also distinguish configuration, authentication and missing-data errors, verify credential-path sanitization, and exercise the access-check command. The official Earth Engine SDK builds/serializes the full processing graph using its bundled algorithm fixtures; tests cover dataset/band choices, grid, manual K, empty scenes, complete and leap-year rainfall. These mock evaluation and do not fetch observations.
 - Client production build and configured linter; the existing app has nonfatal lint warnings.
 - Headless Chromium: rectangle drawing, invalid GeoJSON feedback, explicit missing-configuration errors, demo mode, result display/export with an API fixture, stale-result invalidation, desktop/mobile layout and JavaScript errors.
 - External OpenStreetMap tiles were reachable with the server HTTP client, but headless Chromium could not validate the environment proxy certificate for tile requests. Drawing and GeoJSON flows were verified; tile rendering in a normally trusted browser still needs a visual check. The interface now shows a useful base-map failure message and permits GeoJSON import. TLS verification was not disabled.
 - Actual Node → Python worker execution with an intentionally missing credential file returns a provider-unavailable error without leaking paths or returning demo data.
 
-**A credentialed Earth Engine data run has not been performed:** no Google project/identity was supplied with this archive. Configure the identity, run the example or a known study boundary, inspect coverage, and compare NDVI/rainfall/elevation with independent reference data before treating estimates as validated. In particular, offline graph tests do not prove current dataset access, scientific calibration, numerical server evaluation or real-world latency.
+### Credentialed live verification — 2026-12-20
+
+Method version `phase1-1.1` passed an actual Earth Engine run after fixing the unsupported projection shorthand. Both the worker pipeline and the authenticated Express endpoint were exercised, including cache reuse. `geo:check` now also verifies the analysis projection, so a metadata-only success cannot hide this projection failure.
+
+The fixed example Polygon spans longitude 91.65–91.68 and latitude 26.10–26.12 near Guwahati; vegetation is 2024-01-01 through 2024-04-01 (exclusive), rainfall is calendar year 2023.
+
+| Measured result | Value |
+| --- | --- |
+| Boundary area | 6.6429 km² |
+| Common valid land | 4.9441 km² (74.43%) |
+| Sentinel-2 scenes / rainfall days | 19 / 365 |
+| Mean composite NDVI | 0.375636 |
+| Annual precipitation | 1,407.85 mm |
+| Mean elevation / slope | 84.11 m / 7.97° |
+| Screening RUSLE soil loss | 27.16 t/ha/year |
+
+The direct pipeline request took 7.14 seconds. A subsequent authenticated HTTP request took 3.314 seconds, and its application-cache repeat took 5 milliseconds. These are individual observations for this small boundary; they do not establish a general latency guarantee. Coverage below 80% correctly generated a warning, and the model retained its empirical-factor and terrain assumptions.
+
+This verifies live processing and interoperability, not field accuracy or regional calibration. Compare known study areas with independent reference data before using estimates for decisions. Live credentials stay in the private runtime configuration and are excluded from source archives and Git.
 
 The uploaded `server/.env.example` contained a database credential. It has been removed from the deliverable. Rotate that original database password; removing it from the current source does not revoke copies already shared or stored in repository history. The delivered ZIP excludes `.git`, runtime credentials, caches, dependency directories and build outputs.
