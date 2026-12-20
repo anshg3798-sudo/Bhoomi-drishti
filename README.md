@@ -14,6 +14,8 @@ Open **Analyze area** (`/analysis`) to draw a rectangle or polygon, import a Geo
 
 **Live processing needs an Earth Engine enabled project and server-side Google credentials.** Setting a project ID alone does not establish live data access. A successful Earth Engine computation is required before a result is labeled LIVE. Unavailable data or credentials return an error; the live endpoint never falls back to demo observations.
 
+Run `npm run geo:setup` in `server` to install the Python worker. After connecting Google, `npm run geo:check` verifies provider and dataset metadata access.
+
 See [PHASE1.md](PHASE1.md) for Google setup, Windows instructions, scientific methods, limits, API requests and verification.
 
 ## Local setup
@@ -37,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-Open the Vite address, sign in or choose **Explore demo overview**, then select **Analyze area**. Demo accounts work without MongoDB and can access the local live-analysis route once Earth Engine is configured. The API uses port 5000 and the Vite development proxy targets that port. Set a strong `JWT_SECRET` for deployment. No Google key belongs in the client.
+Open the Vite address, sign in or choose **Explore demo overview**, then select **Analyze area**. Demo accounts work without MongoDB and can access the local live-analysis route once Earth Engine is configured. The API defaults to port 5000. The Vite development proxy follows `PORT` from `server/.env`. Set a strong `JWT_SECRET` for deployment. No Google key belongs in the client.
 
 ## Current scope
 

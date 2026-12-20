@@ -2,6 +2,7 @@ const { spawn } = require("node:child_process");
 const path = require("node:path");
 const { AnalysisError, validateRequest } = require("./areaValidation");
 const { calculateRUSLE } = require("./rusleService");
+const { serverDirectory, resolvePython } = require("./geospatialRuntime");
 
 function providerConfiguration() {
   return {
@@ -15,10 +16,10 @@ function providerConfiguration() {
   };
 }
 
-function runWorker(request) {
+function runWorker(request, { check = false } = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(process.env.GEE_PYTHON || "python3", [path.join(__dirname, "../geospatial/earth_engine.py")], {
-      stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true
+    const child = spawn(resolvePython(), [path.join(__dirname, "../geospatial/earth_engine.py"), ...(check ? ["--check"] : [])], {
+      cwd: serverDirectory, stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true
     });
     let stdout = "", settled = false;
     const finish = (error, data) => {

@@ -7,6 +7,15 @@ import calendar
 import json
 import os
 import sys
+from datetime import datetime, timezone
+
+
+class NoDataError(ValueError):
+    """Only safe, user-facing environmental data errors use this type."""
+
+
+class ConfigurationError(Exception):
+    pass
 
 
 def compute(request, ee):
@@ -36,9 +45,9 @@ def compute(request, ee):
     counts = ee.Dictionary({"scenes": scenes.size(), "rainDays": rain.size()}).getInfo()
     expected = 366 if calendar.isleap(year) else 365
     if not counts["scenes"]:
-        raise ValueError("No Sentinel-2 scenes cover this area and period. Choose different dates.")
+        raise NoDataError("No Sentinel-2 scenes cover this area and period. Choose different dates.")
     if counts["rainDays"] != expected:
-        raise ValueError(f"CHIRPS has {counts['rainDays']} of {expected} daily images for {year}. Select an earlier complete year.")
+        raise NoDataError(f"CHIRPS has {counts['rainDays']} of {expected} daily images for {year}. Select an earlier complete year.")
 
     ndvi = scenes.map(ndvi_image).median().rename("ndvi")
     annual_rain = rain.sum().rename("rainfall")
@@ -96,34 +105,62 @@ def compute(request, ee):
     return result
 
 
+def initialize(ee):
+    project = os.environ.get("GEE_PROJECT_ID", "").strip()
+    if not project:
+        raise ConfigurationError("Set GEE_PROJECT_ID in server/.env to an Earth Engine enabled Google Cloud project.")
+    import google.auth
+    scopes = ["https://www.googleapis.com/auth/earthengine", "https://www.googleapis.com/auth/cloud-platform"]
+    key_file = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS", "").strip()
+    if key_file:
+        credentials, _ = google.auth.load_credentials_from_file(key_file, scopes=scopes)
+    else:
+        credentials, _ = google.auth.default(scopes=scopes)
+    ee.Initialize(credentials=credentials, project=project)
+    ee.data.setDeadline(90000)
+    return project
+
+
+def check_access(ee, project):
+    # This is an actual authenticated provider query, not a configured flag.
+    # Check dataset metadata without processing a user area or inventing observations.
+    checks = ee.Dictionary({
+        "computeProbe": ee.Number(1),
+        "sentinelBands": ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").first().bandNames(),
+        "rainfallBands": ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY").first().bandNames(),
+        "terrainBands": ee.Image("USGS/SRTMGL1_003").bandNames(),
+        "soilBands": ee.Image("projects/soilgrids-isric/clay_mean").bandNames(),
+    }).getInfo()
+    return {"provider": "Google Earth Engine", "project": project,
+            "verifiedAt": datetime.now(timezone.utc).isoformat(), "checks": checks,
+            "note": "Provider compute and dataset metadata access verified; run an area analysis to verify observations and coverage."}
+
+
 def main():
     try:
         import ee
     except ImportError:
-        print(json.dumps({"error": "Install server/geospatial/requirements.txt and set GEE_PYTHON to that Python interpreter.", "code": "DEPENDENCY_MISSING"}))
+        print(json.dumps({"error": "Run npm run geo:setup in server, or install geospatial/requirements.txt in GEE_PYTHON.", "code": "DEPENDENCY_MISSING"}))
         return
     try:
-        request = json.load(sys.stdin)
-        project = os.environ.get("GEE_PROJECT_ID", "").strip()
-        if not project:
-            raise ValueError("Set GEE_PROJECT_ID to an Earth Engine enabled Google Cloud project.")
-        key_file = os.environ.get("GOOGLE_APPLICATION_CREDENTIALS")
-        if key_file:
-            # Standard Google service account JSON; kept on the server only.
-            import google.auth
-            credentials, _ = google.auth.load_credentials_from_file(key_file, scopes=["https://www.googleapis.com/auth/earthengine", "https://www.googleapis.com/auth/cloud-platform"])
+        project = initialize(ee)
+    except ConfigurationError as error:
+        print(json.dumps({"error": str(error), "code": "PROVIDER_NOT_CONFIGURED"}))
+        return
+    except Exception:
+        # No raw SDK messages: credential failures can include private paths/URLs.
+        print(json.dumps({"error": "Google credentials or Earth Engine project access are unavailable. Configure ADC or GOOGLE_APPLICATION_CREDENTIALS, verify project registration and permissions, then run npm run geo:check.", "code": "AUTHENTICATION_FAILED"}))
+        return
+    try:
+        if "--check" in sys.argv[1:]:
+            data = check_access(ee, project)
         else:
-            import google.auth
-            credentials, _ = google.auth.default(scopes=["https://www.googleapis.com/auth/earthengine", "https://www.googleapis.com/auth/cloud-platform"])
-        ee.Initialize(credentials=credentials, project=project)
-        ee.data.setDeadline(90000)
-        print(json.dumps({"data": compute(request, ee)}, allow_nan=False))
-    except ValueError as error:
+            data = compute(json.load(sys.stdin), ee)
+        print(json.dumps({"data": data}, allow_nan=False))
+    except NoDataError as error:
         print(json.dumps({"error": str(error), "code": "NO_DATA"}))
     except Exception:
-        # SDK failures can include credential paths or signed URLs. Do not send
-        # their raw text to browsers or logs. A local admin can run SDK diagnostics.
-        print(json.dumps({"error": "Earth Engine could not process the request. Check server credentials, project registration, dataset access and quota, then retry.", "code": "PROVIDER_UNAVAILABLE"}))
+        print(json.dumps({"error": "Earth Engine could not process the request. Check dataset access and quota, then retry with a smaller area or shorter period.", "code": "PROVIDER_UNAVAILABLE"}))
 
 
 if __name__ == "__main__":

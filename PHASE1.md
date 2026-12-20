@@ -6,6 +6,14 @@ The `/analysis` page defaults to **Real area analysis**. Draw a rectangle (two c
 
 An example boundary near Guwahati is selected initially. Region examples reuse the uploaded project's approximate bounding boxes; they are **not verified administrative boundaries** and their district names should not be interpreted as spatial validation. Draw or import the actual land boundary for a real study.
 
+## Quick runtime setup
+
+From `server`, run `npm run geo:setup`. It creates a local Python virtual environment and installs the worker dependency on Windows, macOS and Linux. Do not copy `.venv` or `node_modules` between machines; install them on each machine. The worker automatically uses `server/.venv`; leave `GEE_PYTHON` empty unless you need a different interpreter.
+
+After configuring your project and Google identity, run `npm run geo:check`. It performs a real authenticated compute probe and checks Sentinel-2, CHIRPS, SRTM and SoilGrids dataset metadata. It exits unsuccessfully with a clear message when configuration or access is missing; successful metadata access is separate from a verified area analysis. This command does not generate fake observations or automatically accept Google terms, enable billing, create an account or register eligibility.
+
+The API always loads `server/.env` regardless of the shell's working directory. Vite reads only `PORT` from the server's environment for the API proxy; backend credentials are not exposed in the client bundle. The example defaults to port 5000. If you deliberately change it, the development proxy follows it automatically. Cloud testing should avoid port 8000, which is reserved by the environment.
+
 ## Connect Google Earth Engine
 
 1. Create or choose a Google Cloud project. Register it for Earth Engine at <https://console.cloud.google.com/earth-engine> and enable the Earth Engine API. Follow Google's current commercial/noncommercial access and verification requirements.
@@ -21,7 +29,7 @@ gcloud auth application-default set-quota-project YOUR_PROJECT_ID
 
 For a service account, prefer an attached/workload identity in a hosted environment. A downloaded service-account JSON may also be supplied using `GOOGLE_APPLICATION_CREDENTIALS`; store it outside the repository and restrict its filesystem permissions. Do not upload it in chat or expose it to React.
 
-Install the Python worker from the project root:
+The setup command is recommended; the equivalent manual installation from the project root is:
 
 ```sh
 python3 -m venv server/.venv
@@ -39,13 +47,13 @@ Copy `server/.env.example` to `server/.env` and set:
 
 ```dotenv
 GEE_PROJECT_ID=your-earth-engine-enabled-project
-GEE_PYTHON=/absolute/path/to/Bhoomi-drishti/server/.venv/bin/python
+GEE_PYTHON=
 # Optional, only when using a credential file instead of default ADC:
 GOOGLE_APPLICATION_CREDENTIALS=/private/path/to/service-account.json
 PORT=5000
 ```
 
-For Windows, use an absolute forward-slash path such as `C:/projects/Bhoomi-drishti/server/.venv/Scripts/python.exe`. Leave `GOOGLE_APPLICATION_CREDENTIALS` empty if ADC/attached identity supplies credentials. A path to an unrelated Python interpreter will return a dependency error. Restart the API after changing environment settings.
+If overriding `GEE_PYTHON` on Windows, use an absolute forward-slash path such as `C:/projects/Bhoomi-drishti/server/.venv/Scripts/python.exe`. Leave `GOOGLE_APPLICATION_CREDENTIALS` empty if ADC/attached identity supplies credentials. A path to an unrelated Python interpreter will return a dependency error. Restart the API after changing environment settings.
 
 A project ID is reported as **configured, not verified**. Only a successful analysis proves the identity can read the datasets and run the computation. Registration, identity permissions, dataset coverage and quota can fail independently.
 
@@ -148,7 +156,7 @@ Success includes `dataMode: LIVE`, input boundary and periods, observations, qua
 ## Verification performed in this change
 
 - `npm test` in `server`: ten tests covering geometry, dates, factor validation, known RUSLE arithmetic, provenance, missing coverage, cache expiry/eviction, in-flight deduplication, concurrency, failure behavior, and actual Express routes/authentication.
-- Python offline tests: the official Earth Engine SDK builds/serializes the full processing graph using its bundled algorithm fixtures; tests cover dataset/band choices, grid, manual K, empty scenes, complete and leap-year rainfall. These mock evaluation and do not fetch observations.
+- Python offline tests also distinguish configuration, authentication and missing-data errors, verify credential-path sanitization, and exercise the access-check command. The official Earth Engine SDK builds/serializes the full processing graph using its bundled algorithm fixtures; tests cover dataset/band choices, grid, manual K, empty scenes, complete and leap-year rainfall. These mock evaluation and do not fetch observations.
 - Client production build and configured linter; the existing app has nonfatal lint warnings.
 - Headless Chromium: rectangle drawing, invalid GeoJSON feedback, explicit missing-configuration errors, demo mode, result display/export with an API fixture, stale-result invalidation, desktop/mobile layout and JavaScript errors.
 - External OpenStreetMap tiles were reachable with the server HTTP client, but headless Chromium could not validate the environment proxy certificate for tile requests. Drawing and GeoJSON flows were verified; tile rendering in a normally trusted browser still needs a visual check. The interface now shows a useful base-map failure message and permits GeoJSON import. TLS verification was not disabled.

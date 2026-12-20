@@ -46,4 +46,44 @@ class WorkerGraphTest(apitestcase.ApiTestCase):
             self.build({**REQUEST, "rainfallYear": 2024}, {"scenes": 12, "rainDays": 365})
         self.assertEqual(self.build({**REQUEST, "rainfallYear": 2024}, {"scenes": 12, "rainDays": 366}), {"fixture": True})
 
+
+class WorkerFailureTest(unittest.TestCase):
+    def run_main(self, initializer, compute_error=None, check=False):
+        from contextlib import redirect_stdout
+        from io import StringIO
+        from unittest.mock import patch
+        from earth_engine import main
+        output = StringIO()
+        with patch('earth_engine.initialize', side_effect=initializer if isinstance(initializer, Exception) else None, return_value=initializer), \
+             patch('earth_engine.compute', side_effect=compute_error, return_value={'ok': True}), \
+             patch('earth_engine.check_access', return_value={'verified': True}), \
+             patch('sys.stdin', StringIO('{}')), \
+             patch('sys.argv', ['earth_engine.py'] + (['--check'] if check else [])), redirect_stdout(output):
+            main()
+        return json.loads(output.getvalue())
+
+    def test_configuration_failure_is_not_an_environmental_data_error(self):
+        from earth_engine import ConfigurationError
+        result = self.run_main(ConfigurationError('Set GEE_PROJECT_ID'))
+        self.assertEqual(result['code'], 'PROVIDER_NOT_CONFIGURED')
+
+    def test_authentication_value_error_is_sanitized(self):
+        result = self.run_main(ValueError('private credential path /private/key.json and secret'))
+        self.assertEqual(result['code'], 'AUTHENTICATION_FAILED')
+        self.assertNotIn('/private', json.dumps(result))
+        self.assertNotIn('secret', json.dumps(result))
+
+    def test_only_explicit_safe_no_data_errors_are_exposed(self):
+        from earth_engine import NoDataError
+        result = self.run_main('fixture-project', NoDataError('No usable scenes'))
+        self.assertEqual(result['code'], 'NO_DATA')
+        self.assertEqual(result['error'], 'No usable scenes')
+        result = self.run_main('fixture-project', ValueError('provider private detail'))
+        self.assertEqual(result['code'], 'PROVIDER_UNAVAILABLE')
+        self.assertNotIn('private detail', json.dumps(result))
+
+    def test_check_command_does_not_parse_analysis_geometry(self):
+        result = self.run_main('fixture-project', check=True)
+        self.assertEqual(result, {'data': {'verified': True}})
+
 if __name__ == "__main__": unittest.main()
