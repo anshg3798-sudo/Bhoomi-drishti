@@ -25,11 +25,12 @@ class WorkerGraphTest(apitestcase.ApiTestCase):
     def test_real_sdk_accepts_full_graph_and_expected_bands(self):
         self.assertEqual(self.build(), {"fixture": True})
         graph = json.dumps(self.graphs[-1])
-        for value in ["COPERNICUS/S2_SR_HARMONIZED", "UCSB-CHG/CHIRPS/DAILY", "USGS/SRTMGL1_003", "projects/soilgrids-isric/clay_mean", "soc_0-5cm_mean", "sand_0-5cm_mean", "silt_0-5cm_mean", "B8", "B4", "SCL", "EPSG:6933", "0.1317", "0.363", "65.41"]:
+        for value in ["COPERNICUS/S2_SR_HARMONIZED", "UCSB-CHG/CHIRPS/DAILY", "USGS/SRTMGL1_003", "projects/soilgrids-isric/clay_mean", "soc_0-5cm_mean", "sand_0-5cm_mean", "silt_0-5cm_mean", "B8", "B4", "SCL", "Cylindrical_Equal_Area", "standard_parallel_1", "0.1317", "0.363", "65.41"]:
             self.assertIn(value, graph)
         for function in ["Image.subtract", "Image.divide", "Image.updateMask", "Terrain.slope", "reduce.median", "Image.reduceRegion", "Image.exp"]:
             self.assertIn(function, graph)
         self.assertNotIn("bestEffort", graph)
+        self.assertNotIn('"constantValue": "EPSG:6933"', graph)
         self.assertIn('"constantValue": 30', graph)
         self.assertEqual(len(self.graphs), 2)
 

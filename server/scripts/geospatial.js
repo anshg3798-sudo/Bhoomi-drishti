@@ -29,6 +29,21 @@ async function main() {
     run(interpreter, ["-m", "pip", "install", "--disable-pip-version-check", "--no-cache-dir", "-r", "geospatial/requirements.txt"], 300000);
     console.log("\nGeospatial Python environment installed. Leave GEE_PYTHON empty to use server/.venv automatically.");
     console.log("Next: set GEE_PROJECT_ID, configure Google Application Default Credentials or a service account, then run npm run geo:check.");
+  } else if (action === "smoke") {
+    const { analyze } = require("../services/geospatialService");
+    console.log("Running a live integration check on a fixed example boundary near Guwahati (2024 vegetation, 2023 rainfall).");
+    const request = {
+      name: "Guwahati example — live integration check",
+      geometry: { type: "Polygon", coordinates: [[[91.65, 26.10], [91.68, 26.10], [91.68, 26.12], [91.65, 26.12], [91.65, 26.10]]] },
+      startDate: "2024-01-01", endDate: "2024-04-01", rainfallYear: 2023
+    };
+    try {
+      const result = await analyze(request);
+      console.log(JSON.stringify(result, null, 2));
+    } catch (error) {
+      console.error(`${error.code || "ANALYSIS_FAILED"}: ${error.message}`);
+      process.exitCode = 1;
+    }
   } else if (action === "check") {
     const { runWorker } = require("../services/geospatialService");
     try {
@@ -39,7 +54,7 @@ async function main() {
       process.exitCode = 1;
     }
   } else {
-    throw new Error("Use npm run geo:setup to install Python dependencies or npm run geo:check to verify actual Earth Engine access.");
+    throw new Error("Use npm run geo:setup to install Python dependencies npm run geo:check to verify Earth Engine access, or npm run geo:smoke to test a real area.");
   }
 }
 

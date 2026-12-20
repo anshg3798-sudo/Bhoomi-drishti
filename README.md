@@ -14,7 +14,7 @@ Open **Analyze area** (`/analysis`) to draw a rectangle or polygon, import a Geo
 
 **Live processing needs an Earth Engine enabled project and server-side Google credentials.** Setting a project ID alone does not establish live data access. A successful Earth Engine computation is required before a result is labeled LIVE. Unavailable data or credentials return an error; the live endpoint never falls back to demo observations.
 
-Run `npm run geo:setup` in `server` to install the Python worker. After connecting Google, `npm run geo:check` verifies provider and dataset metadata access.
+Run `npm run geo:setup` in `server` to install the Python worker. After connecting Google, `npm run geo:check` verifies provider, analysis projection and dataset metadata access; `npm run geo:smoke` runs a real example-area analysis.
 
 See [PHASE1.md](PHASE1.md) for Google setup, Windows instructions, scientific methods, limits, API requests and verification.
 

@@ -9,7 +9,8 @@
     "dev": "node --watch server.js",
     "test": "node --test tests/*.test.js",
     "geo:setup": "node scripts/geospatial.js setup",
-    "geo:check": "node scripts/geospatial.js check"
+    "geo:check": "node scripts/geospatial.js check",
+    "geo:smoke": "node scripts/geospatial.js smoke"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

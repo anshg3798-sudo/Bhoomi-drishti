@@ -18,9 +18,24 @@ class ConfigurationError(Exception):
     pass
 
 
+# Earth Engine does not resolve the EPSG:6933 authority code in this runtime.
+# Supply its WGS84 cylindrical equal-area definition explicitly in supported WKT.
+ANALYSIS_CRS_WKT = (
+    'PROJCS["WGS 84 / NSIDC EASE-Grid 2.0 Global",'
+    'GEOGCS["WGS 84",DATUM["WGS_1984",'
+    'SPHEROID["WGS 84",6378137,298.257223563]],'
+    'PRIMEM["Greenwich",0],UNIT["degree",0.0174532925199433]],'
+    'PROJECTION["Cylindrical_Equal_Area"],'
+    'PARAMETER["standard_parallel_1",30],'
+    'PARAMETER["central_meridian",0],'
+    'PARAMETER["false_easting",0],PARAMETER["false_northing",0],'
+    'UNIT["metre",1]]'
+)
+
+
 def compute(request, ee):
     region = ee.Geometry(request["geometry"], proj="EPSG:4326", geodesic=False)
-    reduction = dict(geometry=region, scale=30, crs="EPSG:6933", maxPixels=20_000_000, tileScale=4)
+    reduction = dict(geometry=region, scale=30, crs=ANALYSIS_CRS_WKT, maxPixels=20_000_000, tileScale=4)
 
     def mean(image, scale=30):
         return image.reduceRegion(reducer=ee.Reducer.mean(), **{**reduction, "scale": scale})
@@ -126,6 +141,7 @@ def check_access(ee, project):
     # Check dataset metadata without processing a user area or inventing observations.
     checks = ee.Dictionary({
         "computeProbe": ee.Number(1),
+        "analysisProjection": ee.Projection(ANALYSIS_CRS_WKT),
         "sentinelBands": ee.ImageCollection("COPERNICUS/S2_SR_HARMONIZED").first().bandNames(),
         "rainfallBands": ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY").first().bandNames(),
         "terrainBands": ee.Image("USGS/SRTMGL1_003").bandNames(),
