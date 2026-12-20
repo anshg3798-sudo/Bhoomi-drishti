@@ -21,12 +21,14 @@ function classifyRisk(soilLoss) {
 
 function calculateRUSLE({ R, K, LS, C, P }) {
   const factors = { R, K, LS, C, P };
-  const missing = Object.entries(factors).filter(([, v]) => typeof v !== "number" || Number.isNaN(v));
+  const missing = Object.entries(factors).filter(([, v]) => !Number.isFinite(v) || v < 0);
   if (missing.length) {
     throw new Error(`Invalid or missing RUSLE factor(s): ${missing.map(([k]) => k).join(", ")}`);
   }
 
+  if (C > 1 || P > 1) throw new Error("C and P must be between 0 and 1.");
   const soilLoss = R * K * LS * C * P;
+  if (!Number.isFinite(soilLoss)) throw new Error("RUSLE result is outside the supported numerical range.");
   const riskCategory = classifyRisk(soilLoss);
 
   return {

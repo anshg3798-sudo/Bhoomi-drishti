@@ -28,7 +28,7 @@ function runRUSLE(req, res) {
     }
 
     const result = calculateRUSLE(factors);
-    return res.json({ success: true, region: regionId || null, ...result });
+    return res.json({ success: true, dataMode: regionId ? "DEMO" : "MANUAL", region: regionId || null, ...result });
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message });
   }
@@ -48,7 +48,7 @@ function runForecast(req, res) {
       ndviTrend: region.ndviTrend
     });
 
-    return res.json({ success: true, region: region.name, series, forecast });
+    return res.json({ success: true, dataMode: "DEMO", region: region.name, series, forecast });
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message });
   }
@@ -62,7 +62,7 @@ function runRisk(req, res) {
 
     const floodRisk = calculateFloodRisk(region);
     const droughtRisk = calculateDroughtRisk(region);
-    return res.json({ success: true, region: region.name, floodRisk, droughtRisk });
+    return res.json({ success: true, dataMode: "DEMO", region: region.name, floodRisk, droughtRisk });
   } catch (err) {
     return res.status(400).json({ success: false, message: err.message });
   }
@@ -71,6 +71,9 @@ function runRisk(req, res) {
 // Main orchestration endpoint for the demo flow.
 async function runFullAnalysis(req, res) {
   try {
+    if (req.body.geometry || (req.body.mode && req.body.mode !== "DEMO")) {
+      return res.status(400).json({ success: false, message: "Use /api/analysis/geospatial for live area analysis. This endpoint serves the demo dataset." });
+    }
     const { region: regionId } = req.body;
     const region = findRegion(regionId);
     if (!region) return res.status(404).json({ success: false, message: `Region '${regionId}' not found` });

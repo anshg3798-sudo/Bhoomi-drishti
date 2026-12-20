@@ -21,6 +21,7 @@ export default function Dashboard() {
   return (
     <AppLayout>
       <div className="mx-auto max-w-7xl space-y-6 p-4 md:p-6">
+        <p className="rounded-lg border border-[var(--color-border)] p-3 text-sm">This overview uses the demonstration dataset. <a href="/analysis" className="underline">Open real area analysis →</a></p>
         <div>
           <p className="eyebrow">
             {data ? `${data.region.name} \u2022 ${data.region.district}` : t("dashboard.loadingRegion")}

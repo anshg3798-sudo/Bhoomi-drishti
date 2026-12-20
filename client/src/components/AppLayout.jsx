@@ -1,4 +1,4 @@
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, Link, useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import {
   Home, LayoutDashboard, SearchCode, Map as MapIcon, ListOrdered, Sprout,
@@ -15,6 +15,7 @@ export default function AppLayout({ children }) {
   const { user, logout } = useAuth();
   const { regions, selectedRegionId, setSelectedRegionId, health } = useRegion();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const NAV_ITEMS = [
     { to: "/", label: t("nav.home"), icon: Home, end: true },
@@ -88,17 +89,19 @@ export default function AppLayout({ children }) {
         {/* Topbar */}
         <header className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--color-border-soft)] bg-[var(--color-surface)]/70 px-4 backdrop-blur md:px-6">
           <div className="flex items-center gap-3">
+            {location.pathname === "/analysis" ? <Link to="/dashboard" className="text-sm font-medium">← Overview</Link> : <>
             <span className="text-xs text-[var(--color-text-faint)] hidden sm:inline">{t("common.region")}</span>
             <RegionPicker
               regions={regions}
               selectedRegionId={selectedRegionId}
               onChange={setSelectedRegionId}
             />
+            </>}
           </div>
 
           <div className="flex items-center gap-3">
             <LanguageSwitcher />
-            <DataModeBadge mode={health?.dataMode || "DEMO"} />
+            {location.pathname === "/analysis" ? <span className="text-[11px] text-[var(--color-text-faint)]">Area analysis</span> : <DataModeBadge mode={health?.dataMode || "DEMO"} />}
             <div className="hidden h-8 w-8 items-center justify-center rounded-full bg-[var(--color-surface-2)] text-xs font-semibold sm:flex">
               {(user?.name || "U").slice(0, 1).toUpperCase()}
             </div>

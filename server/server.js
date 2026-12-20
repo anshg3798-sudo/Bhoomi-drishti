@@ -3,6 +3,7 @@ const express = require("express");
 const cors = require("cors");
 const { connectDB, dbIsConnected } = require("./config/db");
 const { getDataMode, isLiveModeConfigured } = require("./services/satelliteService");
+const { providerConfiguration } = require("./services/geospatialService");
 const { isAIConfigured } = require("./services/aiService");
 
 const authRoutes = require("./routes/authRoutes");
@@ -24,6 +25,7 @@ app.get("/api/health", (req, res) => {
     status: "ok",
     dataMode: getDataMode(),
     geeConfigured: isLiveModeConfigured(),
+    geospatial: providerConfiguration(),
     aiConfigured: isAIConfigured(),
     databaseConnected: dbIsConnected(),
     timestamp: new Date().toISOString()
@@ -44,7 +46,8 @@ app.use((req, res) => {
 
 app.use((err, req, res, next) => {
   console.error("[server] Unhandled error:", err);
-  res.status(500).json({ success: false, message: "Internal server error", detail: err.message });
+  const status = err.type === "entity.parse.failed" ? 400 : err.type === "entity.too.large" ? 413 : 500;
+  res.status(status).json({ success: false, message: status === 400 ? "Invalid JSON request" : status === 413 ? "Request is too large" : "Internal server error" });
 });
 
 async function start() {
@@ -55,7 +58,7 @@ async function start() {
   });
 }
 
-start();
+if (require.main === module) start();
 
 process.on("unhandledRejection", (err) => console.error("[server] Unhandled rejection:", err));
 

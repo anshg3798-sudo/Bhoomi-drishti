@@ -2,7 +2,7 @@
   "nav": {
     "home": "Home",
     "overview": "Overview",
-    "analyze": "Analyze District",
+    "analyze": "Analyze area",
     "riskMap": "Risk Map",
     "priorityZones": "Priority Zones",
     "recommendations": "Recommendations",
@@ -54,7 +54,13 @@
     "solutionLabel": "Solution",
     "solutionText": "Bhoomi-Drishti combines satellite and environmental information with the RUSLE soil-loss model, hydrological flow analysis, trend-based erosion forecasting and rule-based conservation recommendations — then closes the loop with citizen-submitted field photographs that validate what the system observes from above.",
     "usersLabel": "Users",
-    "users": ["Farmers", "Watershed committees", "State agriculture departments", "Soil conservation departments", "NGOs and land restoration authorities"],
+    "users": [
+      "Farmers",
+      "Watershed committees",
+      "State agriculture departments",
+      "Soil conservation departments",
+      "NGOs and land restoration authorities"
+    ],
     "impactLabel": "Impact",
     "impact": [
       "Faster assessment than manual field surveys",

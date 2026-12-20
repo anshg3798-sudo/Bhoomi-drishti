@@ -104,3 +104,31 @@ body {
   background: var(--color-surface) !important;
   font-family: var(--font-body);
 }
+/* Area analysis controls share the existing earth-toned design system. */
+.geo-panel {
+  border: 1px solid var(--color-border);
+  border-radius: 0.75rem;
+  background: var(--color-surface);
+  padding: 1.25rem;
+}
+.geo-label { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.75rem; color: var(--color-text-muted); }
+.geo-input {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  padding: 0.65rem 0.75rem;
+  font-size: 0.875rem;
+}
+.geo-secondary {
+  border: 1px solid var(--color-border);
+  border-radius: 0.5rem;
+  padding: 0.55rem 0.8rem;
+  background: var(--color-surface-2);
+  color: var(--color-text);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.geo-secondary:disabled { opacity: 0.5; cursor: default; }
+.geo-input:focus-visible, .geo-secondary:focus-visible { outline: 2px solid var(--color-green); outline-offset: 2px; }

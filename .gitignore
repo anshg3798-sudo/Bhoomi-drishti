@@ -4,3 +4,10 @@ dist/
 !.env.example
 *.log
 .DS_Store
+.venv/
+__pycache__/
+*.pyc
+*service-account*.json
+application_default_credentials.json
+
+output/

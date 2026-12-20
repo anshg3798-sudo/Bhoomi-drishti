@@ -47,7 +47,7 @@ export function DataSourceLine({ sources }) {
   if (!sources || !sources.length) return null;
   return (
     <p className="text-[11px] text-[var(--color-text-faint)]">
-      {t("badges.dataSource")} <span className="text-[var(--color-text-muted)]">{sources.join(" \u2022 ").replace(/\s*\(demo\)/g, "")}</span>{" "}
+      {t("badges.dataSource")} <span className="text-[var(--color-text-muted)]">{sources.join(" \u2022 ")}</span>{" "}
       <span className="italic">{t("badges.sourceSimNote")}</span>
     </p>
   );
